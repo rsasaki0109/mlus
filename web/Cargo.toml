@@ -1,0 +1,16 @@
+[package]
+name = "mlus-web"
+version = "0.5.0"
+edition = "2021"
+rust-version = "1.90"
+license = "Apache-2.0"
+publish = false
+description = "Browser playground: the MLus scheduling core compiled to WebAssembly"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mlus = { path = ".." }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

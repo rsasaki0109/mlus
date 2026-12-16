@@ -6,6 +6,20 @@ Rustで実装する、Linuxユーザー空間のMLリソース管理基盤です
 
 **デモは実際のモックデーモンと子プロセスを記録したGIFです。GPU計測ではありません。** 2台に配置 → 容量不足のジョブが待機 → 終了後に再開、を表示します。[元の観測データ](assets/demo-states.json)と[再生成スクリプト](scripts/demo.py)も公開しています。
 
+## ブラウザで遊ぶ
+
+**▶ [MLus Playground](https://rsasaki0109.github.io/mlus/)** — インストール・GPU不要。スケジューラ本体（`src/lib.rs`・`src/profiles.rs`・`src/checkpoint.rs`）を`wasm32-unknown-unknown`へビルドし、ブラウザ上でジョブ投入・待機列・best-fit配置・プロファイル学習・協調チェックポイントを試せます。GPU・ワーカー・時間・OOMはシミュレーションで、配置判断と予約量だけを実際のライブラリ関数が計算します。
+
+ローカルで試す場合:
+
+```bash
+rustup target add wasm32-unknown-unknown
+scripts/build_web.sh
+python3 -m http.server -d _site 8000   # http://127.0.0.1:8000/
+```
+
+`main`へのpushで`.github/workflows/pages.yml`がビルド・公開します（リポジトリのSettings → Pages → Sourceを「GitHub Actions」に設定）。
+
 ## できること
 
 - NVIDIA GPU UUID、VRAM使用量、使用率、GPUプロセスの監視（`nvidia-smi`経由）。

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MLus Playground — GPU admission control in your browser</title>
+<meta name="description" content="MLusのスケジューラ本体(Rust)をWebAssemblyで動かす、GPU不要のブラウザ版シミュレータ。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>MLus <span>Playground</span></h1>
+  <p class="lead">MLusのRust製スケジューラを<strong>WebAssemblyでそのまま</strong>ブラウザ上で動かすシミュレータです。
+  GPUもインストールも不要。ジョブを投入して、VRAM予約・優先度キュー・メモリプロファイル学習・チェックポイント再開を試せます。</p>
+  <p class="note">⚠️ GPU・ワーカー・時間はすべて<strong>シミュレーション</strong>です。配置判断・予約量・プロファイル更新だけを実際の<code>mlus</code>ライブラリ関数が計算します。実GPU性能の測定ではありません。
+  <a href="https://github.com/rsasaki0109/mlus">GitHub リポジトリ</a></p>
+</header>
+
+<main>
+  <section class="card controls">
+    <div class="row">
+      <label>シナリオ
+        <select id="scenario"></select>
+      </label>
+      <button id="load">読み込み</button>
+      <span class="sep"></span>
+      <button id="play" class="primary">▶ 再生</button>
+      <button id="step">1 tick 進める</button>
+      <label>速度
+        <input id="speed" type="range" min="1" max="8" value="3">
+      </label>
+      <span class="tick">tick <b id="tick">0</b></span>
+    </div>
+    <p id="scenario-desc" class="desc"></p>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>GPU</h2>
+      <div id="gpus"></div>
+      <p class="legend"><i class="sw ext"></i>外部使用 <i class="sw margin"></i>安全余裕(margin) <i class="sw free"></i>空き(予約可能) — 色付きブロック: ジョブの予約 / 下の細線: 実使用(シミュレーション、赤=容量超過)</p>
+    </div>
+
+    <div class="card">
+      <h2>ジョブ投入 <small><code>mlus submit</code> 相当</small></h2>
+      <form id="submit">
+        <label>申告VRAM (MiB)<input name="vram" type="number" min="1" value="7000" required></label>
+        <label>実ピーク (MiB) <small>シミュレーション上の実使用</small><input name="actual" type="number" min="1" value="7000" required></label>
+        <label>所要 tick<input name="duration" type="number" min="1" max="200" value="6" required></label>
+        <label>優先度<input name="priority" type="number" value="0"></label>
+        <label>プロファイルキー <small>任意</small><input name="profile" placeholder="例: llama:bs8:fp16"></label>
+        <label class="check"><input name="cooperative" type="checkbox"> <span><code>--cooperative</code> (<input name="every" type="number" min="1" value="2" class="mini"> tickごとにチェックポイント)</span></label>
+        <button class="primary" type="submit">投入</button>
+        <p class="cli" id="cli"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>ジョブ <small>ID順</small></h2>
+    <table>
+      <thead><tr><th>ID</th><th>状態</th><th>GPU</th><th>申告 / 予約</th><th>優先度</th><th>進捗</th><th>メッセージ</th><th></th></tr></thead>
+      <tbody id="jobs"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>タイムライン</h2>
+    <div id="timeline"></div>
+    <p class="legend"><i class="sw q"></i>待機 <i class="sw r"></i>実行(色=GPU) <i class="sw c"></i>チェックポイント待機 <i class="sw o"></i>OOM/失敗</p>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>メモリプロファイル</h2>
+      <table>
+        <thead><tr><th>キー / GPU</th><th>観測ピーク</th><th>成功/OOM/ckpt</th><th>次回予約下限</th></tr></thead>
+        <tbody id="profiles"></tbody>
+      </table>
+      <p class="hint">次回予約 = max(申告, 観測ピーク, OOM時の予約) + <span id="headroom">128</span> MiB。GPU UUIDごとに記録。</p>
+    </div>
+    <div class="card">
+      <h2>統計</h2>
+      <dl id="stats"></dl>
+      <h2>イベントログ</h2>
+      <ol id="log" reversed></ol>
+    </div>
+  </section>
+
+  <section class="card settings">
+    <h2>環境設定</h2>
+    <div class="row">
+      <label>GPU構成
+        <select id="gpu-preset">
+          <option value="8192">1 × 8 GiB</option>
+          <option value="8192,12288" selected>8 GiB + 12 GiB</option>
+          <option value="16384">1 × 16 GiB</option>
+          <option value="24576,24576">2 × 24 GiB</option>
+          <option value="8192,16384,24576">8 + 16 + 24 GiB</option>
+        </select>
+      </label>
+      <label>margin (MiB)<input id="margin" type="number" min="0" value="512"></label>
+      <button id="reset">空の状態でリセット</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Built from <code>src/lib.rs</code>・<code>src/profiles.rs</code>・<code>src/checkpoint.rs</code> → <code>wasm32-unknown-unknown</code>. <span id="engine">loading…</span></p>
+</footer>
+<script src="app.js" type="module"></script>
+</body>
+</html>

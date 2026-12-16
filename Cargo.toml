@@ -9,7 +9,17 @@ description = "Local GPU admission control for ML workloads"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# Host-only (daemon, file locks, process groups). The scheduling core in
+# src/lib.rs stays portable so the browser playground (web/) can reuse it.
+[target.'cfg(unix)'.dependencies]
 tiny_http = "0.12"
 ctrlc = { version = "3", features = ["termination"] }
 fs2 = "0.4"
 libc = "0.2"
+
+[workspace]
+members = [".", "web"]
+
+[profile.release.package.mlus-web]
+opt-level = "s"

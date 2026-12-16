@@ -1,17 +1,25 @@
 //! Cooperative reports are observations, never guaranteed memory limits.
 use crate::{Gpu, Job, Submit};
+#[cfg(unix)]
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
-    fs::{self, File, OpenOptions},
-    io::{Read, Write},
+    fs::{self, File},
+    io::Read,
+    path::Path,
+};
+#[cfg(unix)]
+use std::{
+    fs::OpenOptions,
+    io::Write,
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
 
 pub const PROFILE_HEADROOM_MIB: u64 = 128;
 const MAX_REPORT_BYTES: u64 = 65536;
+#[cfg(unix)]
 const MAX_STORE_BYTES: u64 = 8 * 1024 * 1024;
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -145,6 +153,7 @@ pub fn choose_profiled_gpu(
         .min_by_key(|(_, remaining)| *remaining)
         .map(|(p, _)| p)
 }
+#[cfg(unix)]
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct StoreDocument {
@@ -152,6 +161,7 @@ struct StoreDocument {
     measurement: Measurement,
     profiles: Profiles,
 }
+#[cfg(unix)]
 pub struct ProfileStore {
     root: PathBuf,
     path: PathBuf,
@@ -160,6 +170,7 @@ pub struct ProfileStore {
     measurement: Measurement,
     pub profiles: Profiles,
 }
+#[cfg(unix)]
 impl ProfileStore {
     pub fn open(root: &Path, measurement: Measurement) -> Result<Self, String> {
         fs::DirBuilder::new()

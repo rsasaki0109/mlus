@@ -1,5 +1,7 @@
 pub mod checkpoint;
+#[cfg(unix)]
 pub mod journal;
+#[cfg(unix)]
 pub mod processes;
 pub mod profiles;
 use serde::{Deserialize, Serialize};
